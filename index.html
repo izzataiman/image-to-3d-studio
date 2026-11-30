@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image to 3D Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --ink: #0f1021;
+      --muted: #646982;
+      --paper: #ffffff;
+      --paper-2: #f4f5fb;
+      --page: #f7f8fc;
+      --stage: #111224;
+      --stage-line: rgba(165, 180, 252, 0.12);
+      --line: #e2e4f0;
+      --brand: #5b46f6;
+      --brand-hover: #4933e8;
+      --brand-soft: rgba(91, 70, 246, 0.10);
+      --pop: #a3e635;
+      --pop-ink: #1a2e05;
+      --pink: #ec4899;
+      --ok: #10b981;
+      --err: #ef4444;
+      --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      background-image: radial-gradient(circle at 12% 0%, rgba(91, 70, 246, 0.08), transparent 36%),
+                        radial-gradient(circle at 90% 10%, rgba(163, 230, 53, 0.14), transparent 32%);
+      color: var(--ink);
+      font-family: var(--font);
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1.5px solid var(--line);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 28px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(15, 16, 33, 0.04);
+    }
+
+    .badge-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--pop);
+      border: 1.5px solid var(--pop-ink);
+    }
+
+    /* Step Pills */
+    .steps {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 0 0 18px;
+      padding: 0;
+    }
+
+    .st {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      transition: all 0.2s ease;
+    }
+
+    .st .num {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--paper-2);
+      color: var(--muted);
+    }
+
+    .st.active {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    .st.active .num {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    .st.done {
+      border-color: var(--pop);
+      background: rgba(163, 230, 53, 0.22);
+      color: var(--ink);
+    }
+
+    .st.done .num {
+      background: var(--pop);
+      color: var(--pop-ink);
+    }
+
+    /* Main Grid */
+    .main {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .main { grid-template-columns: 1fr; }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 16px rgba(15, 16, 33, 0.03);
+    }
+
+    .card-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    /* Upload Dropzone */
+    .dropzone {
+      position: relative;
+      height: 235px;
+      border: 2px dashed #cbd0e6;
+      border-radius: 12px;
+      background: var(--paper-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13.5px;
+      text-align: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--ink);
+      transform: translateY(-1px);
+    }
+
+    .dropzone img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 8px;
+      display: none;
+    }
+
+    .dropzone.has-image .drop-placeholder { display: none; }
+    .dropzone.has-image img { display: block; }
+
+    .change-pill {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      display: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 16, 33, 0.78);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .dropzone.has-image .change-pill { display: inline-block; }
+
+    /* Radio Presets */
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .radio-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: var(--paper);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .radio-opt:hover {
+      border-color: var(--brand);
+      background: var(--paper-2);
+    }
+
+    .radio-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .radio-opt input { accent-color: var(--brand); }
+
+    .preset-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--paper-2);
+      color: var(--muted);
+    }
+
+    /* Accordion */
+    details.card { padding: 12px 16px; }
+    details summary {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details summary::after { content: "▸"; color: var(--brand); }
+    details[open] summary::after { content: "▾"; }
+    .drawer-body {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .drawer-select {
+      padding: 6px 10px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    /* Primary Button + Spinner */
+    .btn-primary {
+      height: 52px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #5b46f6 0%, #7c3aed 100%);
+      color: #ffffff;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 8px 20px rgba(91, 70, 246, 0.28);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(91, 70, 246, 0.36);
+    }
+    .btn-primary:disabled {
+      opacity: 0.85;
+      cursor: wait;
+      transform: none;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: var(--pop);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .spinner-brand {
+      width: 19px;
+      height: 19px;
+      flex: none;
+      border: 2.5px solid rgba(91, 70, 246, 0.2);
+      border-top-color: var(--brand);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Status Box */
+    .sb {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-left: 5px solid var(--pop);
+      font-size: 13.5px;
+      transition: border-color 0.2s;
+    }
+    .sb.loading { border-left-color: var(--brand); }
+    .sb.err { border-left-color: var(--err); background: #fef2f2; }
+
+    .tick {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--pop);
+      color: var(--pop-ink);
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+    }
+    .tick.info { background: var(--paper-2); color: var(--brand); }
+    .tick.err { background: var(--err); color: #ffffff; }
+
+    .sb-title { font-weight: 700; }
+    .sb-detail { margin-top: 3px; font-size: 12.5px; color: var(--muted); word-break: break-word; }
+
+    /* High-Contrast Dark 3D Stage */
+    .viewport {
+      height: 490px;
+      background-color: var(--stage);
+      background-image:
+        radial-gradient(circle at 50% 42%, rgba(91, 70, 246, 0.24) 0%, rgba(17, 18, 36, 0) 64%),
+        radial-gradient(circle at 75% 75%, rgba(163, 230, 53, 0.12) 0%, transparent 45%),
+        linear-gradient(var(--stage-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--stage-line) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+      border: 1.5px solid #232544;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(15, 16, 33, 0.12);
+    }
+
+    .viewport-label {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #a5b4fc;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      display: none;
+      --poster-color: transparent;
+    }
+    model-viewer.visible { display: block; }
+
+    .cube-preview {
+      width: 135px;
+      height: 135px;
+      animation: float 3.8s ease-in-out infinite;
+      filter: drop-shadow(0 16px 24px rgba(91, 70, 246, 0.35));
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    /* Viewport Loading Overlay */
+    .vp-loader {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 18, 36, 0.85);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 5;
+    }
+    .vp-loader.show { display: flex; }
+
+    .vp-ring {
+      width: 58px;
+      height: 58px;
+      border: 4px solid rgba(255, 255, 255, 0.12);
+      border-top-color: var(--pop);
+      border-right-color: #7c3aed;
+      border-bottom-color: var(--pink);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+    .vp-loader-text {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .vp-loader-sub {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--pop);
+    }
+
+    .viewport-hint {
+      position: absolute;
+      bottom: 14px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
+      color: #cbd5e1;
+      backdrop-filter: blur(4px);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* Stats Bar */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .stat-card {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat-k {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .stat-v {
+      margin-top: 3px;
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Export Buttons */
+    .downloads {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .dl-box {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+    .dl-box:hover:not(.disabled) { border-color: var(--brand); }
+    .dl-box.disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .dl-pill {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+          <defs>
+            <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#5b46f6" />
+              <stop offset="100%" stop-color="#ec4899" />
+            </linearGradient>
+          </defs>
+          <rect width="44" height="44" rx="12" fill="url(#logoGrad)" />
+          <path d="M22 9L34 16V28L22 35L10 28V16L22 9Z" fill="none" stroke="#a3e635" stroke-width="2.6" stroke-linejoin="round" />
+          <path d="M22 22L34 16M22 22L10 16M22 22V35" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        <div>
+          <h1>Image to 3D Studio</h1>
+          <p>Single-photo PBR 3D reconstruction powered by Microsoft TRELLIS.2</p>
+        </div>
+      </div>
+      <div class="badge"><span class="badge-dot"></span>ZeroGPU Cloud Pipeline</div>
+    </div>
+
+    <ol class="steps">
+      <li class="st active" id="step-1"><span class="num" id="step-1-num">1</span>Upload Photo</li>
+      <li class="st" id="step-2"><span class="num" id="step-2-num">2</span>Cloud 3D Generation</li>
+      <li class="st" id="step-3"><span class="num" id="step-3-num">3</span>Inspect &amp; Export</li>
+    </ol>
+
+    <div class="main">
+      <div class="col">
+        <div class="card">
+          <span class="card-label">Object Photo (1 View)</span>
+          <input type="file" id="file-input" accept="image/*" hidden />
+          <div class="dropzone" id="dropzone">
+            <div class="drop-placeholder">
+              <svg width="30" height="30" fill="none" stroke="#5b46f6" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+              </svg>
+              <div><strong>Drop photo here</strong> or click to upload</div>
+              <div style="font-size: 12px;">Plain background &amp; even lighting recommended</div>
+            </div>
+            <img id="preview-img" alt="Uploaded object preview" />
+            <span class="change-pill">Click to change photo</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="card-label">Speed &amp; Quality Preset</span>
+          <div class="radio-group">
+            <label class="radio-opt">
+              <span class="radio-left">
+                <input type="radio" name="preset" value="Fast Preview" checked onchange="setPreset('Fast Preview', 100000, 1024)" />
+                Fast Preview
+              </span>
+              <span class="preset-tag">~77s</span>
+            </label>
+            <label class="radio-opt">
+              <span class="radio-left">
+                <input type="radio" name="preset" value="Balanced" onchange="setPreset('Balanced', 150000, 1024)" />
+                Balanced
+              </span>
+              <span class="preset-tag">~140s</span>
+            </label>
+            <label class="radio-opt">
+              <span class="radio-left">
+                <input type="radio" name="preset" value="HD Detail" onchange="setPreset('HD Detail', 300000, 2048)" />
+                HD Detail
+              </span>
+              <span class="preset-tag">~210s</span>
+            </label>
+          </div>
+        </div>
+
+        <details class="card">
+          <summary>Advanced Mesh &amp; Export Options</summary>
+          <div class="drawer-body">
+            <div>
+              <div class="drawer-row">
+                <span>Target Mesh Faces</span>
+                <span id="faces-label" style="font-family:var(--mono); font-size:12px;">100,000</span>
+              </div>
+              <input type="range" id="faces-slider" min="100000" max="500000" step="10000" value="100000" style="width:100%; accent-color:#5b46f6; margin-top:6px;" oninput="onFacesInput(this.value)" />
+            </div>
+            <div class="drawer-row">
+              <span>PBR Texture Size</span>
+              <select id="tex-select" class="drawer-select" onchange="document.getElementById('stat-tex').textContent = this.value + ' px'">
+                <option value="1024" selected>1024 px</option>
+                <option value="2048">2048 px</option>
+              </select>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+              <input type="checkbox" id="export-3mf" style="accent-color:#5b46f6;" />
+              Also convert to .3MF (adds local CPU time)
+            </label>
+          </div>
+        </details>
+
+        <details class="card">
+          <summary>Photo Tips for Cleaner 3D Models</summary>
+          <div class="drawer-body">
+            <div>• <strong>Plain background:</strong> Shoot against a solid wall or table.</div>
+            <div>• <strong>Even lighting:</strong> Avoid harsh shadows or bright glare.</div>
+            <div>• <strong>3/4 angle:</strong> Slightly angled shots reveal depth better.</div>
+          </div>
+        </details>
+
+        <button class="btn-primary" id="gen-btn" onclick="startGeneration()">
+          <span class="spinner" id="btn-spinner"></span>
+          <span id="btn-text">Generate 3D Model</span>
+        </button>
+
+        <div class="sb" id="status-box">
+          <span class="tick info" id="status-icon">i</span>
+          <div>
+            <div class="sb-title" id="status-title">Ready to generate</div>
+            <div class="sb-detail" id="status-detail">Upload an object photo on a plain background, then click Generate 3D Model.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="viewport">
+          <span class="viewport-label">Interactive 3D Viewport</span>
+
+          <div class="vp-loader" id="vp-loader">
+            <div class="vp-ring"></div>
+            <div class="vp-loader-text">Reconstructing PBR 3D Mesh...</div>
+            <div class="vp-loader-sub" id="vp-timer">Elapsed: 0.0s</div>
+          </div>
+
+          <svg class="cube-preview" id="cube-placeholder" viewBox="0 0 120 120">
+            <polygon points="60,15 102,38 60,62 18,38" fill="#a3e635" stroke="#111224" stroke-width="2" />
+            <polygon points="18,38 60,62 60,105 18,82" fill="#5b46f6" stroke="#111224" stroke-width="2" />
+            <polygon points="102,38 60,62 60,105 102,82" fill="#ec4899" stroke="#111224" stroke-width="2" />
+          </svg>
+
+          <model-viewer
+            id="model-viewer"
+            camera-controls
+            auto-rotate
+            shadow-intensity="1"
+            exposure="1.05"
+            alt="Generated 3D model">
+          </model-viewer>
+
+          <div class="viewport-hint" id="vp-hint">Upload a photo and generate to inspect your .GLB model</div>
+        </div>
+
+        <div class="stats-bar">
+          <div class="stat-card"><div class="stat-k">Generation Time</div><div class="stat-v" id="stat-time">—</div></div>
+          <div class="stat-card"><div class="stat-k">Mesh Target</div><div class="stat-v" id="stat-faces">100,000 faces</div></div>
+          <div class="stat-card"><div class="stat-k">PBR Texture</div><div class="stat-v" id="stat-tex">1024 px</div></div>
+          <div class="stat-card"><div class="stat-k">GLB File Size</div><div class="stat-v" id="stat-size">—</div></div>
+        </div>
+
+        <div class="downloads">
+          <a class="dl-box disabled" id="dl-glb" href="#" download="model.glb">
+            <span>Download .GLB</span><span class="dl-pill">model.glb</span>
+          </a>
+          <a class="dl-box disabled" id="dl-3mf" href="#" download="model.3mf">
+            <span>Download .3MF</span><span class="dl-pill">model.3mf</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedFile = null;
+    let selectedPreset = 'Fast Preview';
+
+    const fileInput = document.getElementById('file-input');
+    const dropzone = document.getElementById('dropzone');
+    const previewImg = document.getElementById('preview-img');
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleFile(e.target.files[0]);
+      }
+    });
+
+    function handleFile(file) {
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        previewImg.src = ev.target.result;
+        dropzone.classList.add('has-image');
+      };
+      reader.readAsDataURL(file);
+
+      setSteps(2);
+      setStatus('idle', 'Photo ready', 'Choose a Speed & Quality preset and click Generate 3D Model.');
+    }
+
+    function setPreset(name, faces, tex) {
+      selectedPreset = name;
+      document.getElementById('faces-slider').value = faces;
+      document.getElementById('faces-label').textContent = Number(faces).toLocaleString();
+      document.getElementById('tex-select').value = String(tex);
+      document.getElementById('stat-faces').textContent = Number(faces).toLocaleString() + ' faces';
+      document.getElementById('stat-tex').textContent = tex + ' px';
+    }
+
+    function onFacesInput(val) {
+      const formatted = Number(val).toLocaleString();
+      document.getElementById('faces-label').textContent = formatted;
+      document.getElementById('stat-faces').textContent = formatted + ' faces';
+    }
+
+    function setSteps(active) {
+      for (let i = 1; i <= 3; i++) {
+        const li = document.getElementById('step-' + i);
+        const num = document.getElementById('step-' + i + '-num');
+        if (i < active) {
+          li.className = 'st done';
+          num.innerHTML = '&#10003;';
+        } else if (i === active) {
+          li.className = 'st active';
+          num.textContent = String(i);
+        } else {
+          li.className = 'st';
+          num.textContent = String(i);
+        }
+      }
+    }
+
+    function setStatus(state, title, detail) {
+      const box = document.getElementById('status-box');
+      const icon = document.getElementById('status-icon');
+      document.getElementById('status-title').textContent = title;
+      document.getElementById('status-detail').textContent = detail;
+
+      if (state === 'loading') {
+        box.className = 'sb loading';
+        icon.className = 'spinner-brand';
+        icon.textContent = '';
+      } else if (state === 'done') {
+        box.className = 'sb';
+        icon.className = 'tick';
+        icon.innerHTML = '&#10003;';
+      } else if (state === 'err') {
+        box.className = 'sb err';
+        icon.className = 'tick err';
+        icon.textContent = '!';
+      } else {
+        box.className = 'sb';
+        icon.className = 'tick info';
+        icon.textContent = 'i';
+      }
+    }
+
+    async function startGeneration() {
+      if (!selectedFile) {
+        setStatus('err', 'No photo uploaded', 'Please drop or select an object photo first.');
+        return;
+      }
+
+      const btn = document.getElementById('gen-btn');
+      const btnSpinner = document.getElementById('btn-spinner');
+      const btnText = document.getElementById('btn-text');
+      const vpLoader = document.getElementById('vp-loader');
+      const vpTimer = document.getElementById('vp-timer');
+
+      btn.disabled = true;
+      btnSpinner.style.display = 'inline-block';
+      btnText.textContent = 'Generating 3D Model...';
+      vpLoader.classList.add('show');
+      setSteps(2);
+      setStatus(
+        'loading',
+        'Running Microsoft TRELLIS.2 (' + selectedPreset + ')...',
+        'Removing background, predicting geometry, and baking PBR textures on ZeroGPU.'
+      );
+
+      const startTime = performance.now();
+      const timer = setInterval(() => {
+        const sec = ((performance.now() - startTime) / 1000).toFixed(1);
+        vpTimer.textContent = 'Elapsed: ' + sec + 's';
+      }, 100);
+
+      try {
+        const formData = new FormData();
+        formData.append('image', selectedFile);
+        formData.append('preset', selectedPreset);
+        formData.append('decimation_target', document.getElementById('faces-slider').value);
+        formData.append('texture_size', document.getElementById('tex-select').value);
+        formData.append('export_3mf', document.getElementById('export-3mf').checked ? 'true' : 'false');
+
+        const res = await fetch('/api/generate', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Generation failed on server.');
+        }
+
+        const viewer = document.getElementById('model-viewer');
+        document.getElementById('cube-placeholder').style.display = 'none';
+        viewer.src = data.glb_url;
+        viewer.classList.add('visible');
+        document.getElementById('vp-hint').textContent = 'Drag to rotate • Scroll to zoom';
+
+        document.getElementById('stat-time').textContent = data.elapsed + 's';
+        document.getElementById('stat-faces').textContent = data.faces;
+        document.getElementById('stat-tex').textContent = data.texture_size;
+        document.getElementById('stat-size').textContent = data.size_mb;
+
+        const dlGlb = document.getElementById('dl-glb');
+        dlGlb.href = data.glb_url;
+        dlGlb.classList.remove('disabled');
+
+        const dl3mf = document.getElementById('dl-3mf');
+        if (data.threemf_url) {
+          dl3mf.href = data.threemf_url;
+          dl3mf.classList.remove('disabled');
+        } else {
+          dl3mf.href = '#';
+          dl3mf.classList.add('disabled');
+        }
+
+        setSteps(3);
+        setStatus(
+          'done',
+          'Full-color 3D model ready in ' + data.elapsed + 's',
+          'Drag to rotate in the viewport or download your files below.'
+        );
+      } catch (err) {
+        setStatus('err', 'TRELLIS.2 generation failed', err.message);
+      } finally {
+        clearInterval(timer);
+        btn.disabled = false;
+        btnSpinner.style.display = 'none';
+        btnText.textContent = 'Generate 3D Model';
+        vpLoader.classList.remove('show');
+      }
+    }
+  </script>
+</body>
+</html>
